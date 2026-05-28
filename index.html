@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>深江球転がしコンペ 馬単投票</title>
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #f4f7f6; margin: 0; padding: 15px; color: #333; }
+        .container { max-width: 500px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h1 { text-align: center; font-size: 1.4rem; color: #2c3e50; margin-bottom: 5px; }
+        p.subtitle { text-align: center; font-size: 0.85rem; color: #7f8c8d; margin-top: 0; margin-bottom: 15px; }
+        
+        details { background: #f8f9fa; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 20px; padding: 5px 10px; }
+        summary { font-size: 0.85rem; font-weight: bold; color: #4a5568; cursor: pointer; outline: none; padding: 5px 0; }
+        .horse-list-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-top: 5px; background: #fff; }
+        .horse-list-table th, .horse-list-table td { border: 1px solid #edf2f7; padding: 6px 8px; text-align: left; }
+        .horse-list-table th { background: #edf2f7; color: #4a5568; width: 25%; }
+        
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 0.9rem; }
+        input[type="text"], select, input[type="number"] { width: 100%; padding: 10px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 6px; font-size: 1rem; }
+        .tab-container { display: flex; margin-bottom: 20px; border-bottom: 2px solid #ddd; }
+        .tab { flex: 1; text-align: center; padding: 10px 0; cursor: pointer; font-weight: bold; color: #7f8c8d; font-size: 0.9rem; }
+        .tab.active { color: #3498db; border-bottom: 3px solid #3498db; }
+        .pane { display: none; }
+        .pane.active { display: block; }
+        .horse-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 5px; }
+        .horse-btn { border: 1px solid #ddd; padding: 8px 0; text-align: center; border-radius: 6px; background: #fff; cursor: pointer; font-weight: bold; font-size: 0.9rem; transition: 0.2s; }
+        .horse-btn.selected { background-color: #3498db; color: white; border-color: #3498db; }
+        .horse-btn.selected-1st { background-color: #e74c3c; color: white; border-color: #e74c3c; }
+        .horse-btn.selected-2nd { background-color: #2ecc71; color: white; border-color: #2ecc71; }
+        .section-title { font-size: 0.9rem; font-weight: bold; margin-top: 10px; margin-bottom: 5px; display: inline-block; padding: 2px 8px; border-radius: 4px; color: white; }
+        .bg-1st { background-color: #e74c3c; }
+        .bg-2nd { background-color: #2ecc71; }
+        .preview-box { background: #f9f9f9; border: 1px dashed #bbb; padding: 12px; border-radius: 6px; font-family: monospace; font-size: 0.9rem; white-space: pre-wrap; margin-top: 20px; }
+        .btn-line { display: block; width: 100%; background: #06C755; color: white; text-align: center; padding: 12px 0; border: none; border-radius: 6px; font-size: 1.1rem; font-weight: bold; cursor: pointer; margin-top: 15px; text-decoration: none; }
+        .btn-line:hover { background: #05b34c; }
+        .note { font-size: 0.8rem; color: #e74c3c; margin-top: 10px; text-align: center; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>深江球転がしコンペ 馬表</h1>
+    <p class="subtitle">馬単専用デジタルマークシート (^_-)-☆</p>
+
+    <!-- 一覧表（14番森修一さんに修正） -->
+    <details>
+        <summary>📊 馬番号・名前の一覧（タップで開閉）</summary>
+        <table class="horse-list-table" id="horseTable">
+            <thead>
+                <tr>
+                    <th>馬番</th>
+                    <th>名前</th>
+                    <th>馬番</th>
+                    <th>名前</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody">
+            </tbody>
+        </table>
+    </details>
+
+    <div class="form-group">
+        <label for="buyerName">投票者氏名</label>
+        <input type="text" id="buyerName" placeholder="お名前を入力してください" oninput="generatePreview()">
+    </div>
+
+    <!-- タブ切り替え -->
+    <div class="tab-container">
+        <div class="tab active" onclick="switchTab('normal')">通常(流し)</div>
+        <div class="tab" onclick="switchTab('box')">ボックス</div>
+        <div class="tab" onclick="switchTab('formation')">フォーメーション</div>
+    </div>
+
+    <!-- 通常版パネル -->
+    <div id="pane-normal" class="pane active">
+        <span class="section-title bg-1st">1着軸（1頭選択）</span>
+        <div class="horse-grid" id="grid-normal-1st"></div>
+        <span class="section-title bg-2nd">相手・2着（複数選択可）</span>
+        <div class="horse-grid" id="grid-normal-2nd"></div>
+    </div>
+
+    <!-- ボックス版パネル -->
+    <div id="pane-box" class="pane">
+        <span class="section-title" style="background:#3498db;">選択馬（複数選択可）</span>
+        <div class="horse-grid" id="grid-box"></div>
+    </div>
+
+    <!-- フォーメーション版パネル -->
+    <div id="pane-formation" class="pane">
+        <span class="section-title bg-1st">1着候補（複数選択可）</span>
+        <div class="horse-grid" id="grid-form-1st"></div>
+        <span class="section-title bg-2nd">2着候補（複数選択可）</span>
+        <div class="horse-grid" id="grid-form-2nd"></div>
+    </div>
+
+    <hr style="border: 0; border-top: 1px solid #ddd; margin: 20px 0;">
+
+    <div class="form-group" style="display: flex; gap: 15px;">
+        <div style="flex: 1;">
+            <label for="rate">1口あたりの数量</label>
+            <input type="number" id="rate" value="4" min="4" oninput="generatePreview()">
+        </div>
+        <div style="flex: 1; text-align: right; display: flex; flex-direction: column; justify-content: flex-end;">
+            <span style="font-size: 0.85rem; color:#7f8c8d;">※1口 ¥250 / 最低4口</span>
+        </div>
+    </div>
+
+    <!-- 送信プレビュー -->
+    <label>LINE転送プレビュー</label>
+    <div class="preview-box" id="previewText">必要項目を入力・選択してください。</div>
+
+    <a href="#" id="lineLink" class="btn-line" target="_blank">LINEで買い目を送信</a>
+    <p class="note">※最低4口購入お願いします。</p>
+</div>
+
+<script>
+    // 森さん14番の正しい16名メンバーリスト
+    const horses = [
+        "永井喜代治", "永井 美紀", "永井天", "吉岡 智成", "渡辺修", 
+        "渡辺恵", "真鍋 貴裕", "西本武", "河野禎郎", "前田龍輝", 
+        "福島由丈", "大川広己", "山口大輔", "森修一", "秋本亮", "小田 慎一郎"
+    ];
+
+    let currentMode = 'normal';
+    let selections = {
+        normal: { '1st': null, '2nd': [] },
+        box: [],
+        formation: { '1st': [], '2nd': [] }
+    };
+
+    // 一覧表の自動生成
+    const tbody = document.getElementById('tableBody');
+    for (let i = 0; i < horses.length / 2; i++) {
+        const row = document.createElement('tr');
+        const num1 = i + 1;
+        const name1 = horses[i];
+        const num2 = i + 1 + (horses.length / 2);
+        const name2 = horses[i + (horses.length / 2)];
+        
+        row.innerHTML = `
+            <td style="font-weight:bold; color:#4a5568;">${num1}</td><td>${name1}</td>
+            <td style="font-weight:bold; color:#4a5568;">${num2}</td><td>${name2}</td>
+        `;
+        tbody.appendChild(row);
+    }
+
+    // グリッド（投票ボタン）の生成
+    function createGrid(containerId, type, key) {
+        const container = document.getElementById(containerId);
+        horses.forEach((name, index) => {
+            const num = index + 1;
+            const btn = document.createElement('div');
+            btn.className = 'horse-btn';
+            btn.innerText = num;
+            btn.title = name;
+            btn.onclick = () => handleSelect(type, key, num, btn);
+            container.appendChild(btn);
+        });
+    }
+
+    // 初期化
+    createGrid('grid-normal-1st', 'normal', '1st');
+    createGrid('grid-normal-2nd', 'normal', '2nd');
+    createGrid('grid-box', 'box', null);
+    createGrid('grid-form-1st', 'formation', '1st');
+    createGrid('grid-form-2nd', 'formation', '2nd');
+
+    // タブ切り替え
+    function switchTab(mode) {
+        currentMode = mode;
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+        
+        if(mode === 'normal') document.querySelectorAll('.tab')[0].classList.add('active');
+        if(mode === 'box') document.querySelectorAll('.tab')[1].classList.add('active');
+        if(mode === 'formation') document.querySelectorAll('.tab')[2].classList.add('active');
+        
+        document.getElementById(`pane-${mode}`).classList.add('active');
+        generatePreview();
+    }
+
+    // 選択ハンドリング
+    function handleSelect(type, key, num, btn) {
+        if (type === 'normal') {
+            if (key === '1st') {
+                const parent = btn.parentElement;
+                parent.querySelectorAll('.horse-btn').forEach(b => b.classList.remove('selected-1st'));
+                if (selections.normal['1st'] === num) {
+                    selections.normal['1st'] = null;
+                } else {
+                    selections.normal['1st'] = num;
+                    btn.classList.add('selected-1st');
+                }
+            } else {
+                if (selections.normal['2nd'].includes(num)) {
+                    selections.normal['2nd'] = selections.normal['2nd'].filter(n => n !== num);
+                    btn.classList.remove('selected-2nd');
+                } else {
+                    selections.normal['2nd'].push(num);
+                    btn.classList.add('selected-2nd');
+                }
+            }
+        } else if (type === 'box') {
+            if (selections.box.includes(num)) {
+                selections.box = selections.box.filter(n => n !== num);
+                btn.classList.remove('selected');
+            } else {
+                selections.box.push(num);
+                btn.classList.add('selected');
+            }
+        } else if (type === 'formation') {
+            const cls = key === '1st' ? 'selected-1st' : 'selected-2nd';
+            if (selections.formation[key].includes(num)) {
+                selections.formation[key] = selections.formation[key].filter(n => n !== num);
+                btn.classList.remove(cls);
+            } else {
+                selections.formation[key].push(num);
+                btn.classList.add(cls);
+            }
+        }
+        generatePreview();
+    }
+
+    // プレビューとLINEリンク生成
+    function generatePreview() {
+        const name = document.getElementById('buyerName').value || '[お名前を入力してください]';
+        const rate = parseInt(document.getElementById('rate').value) || 4;
+        const unitPrice = 250;
+        
+        let msg = `【深江球転がしコンペ】\n■馬券種：馬単`;
+        let textDetails = "";
+        let combinations = 0;
+
+        if (currentMode === 'normal') {
+            msg += `（通常）\n`;
+            const first = selections.normal['1st'];
+            const seconds = selections.normal['2nd'].filter(n => n !== first).sort((a,b)=>a-b);
+            
+            if(first && seconds.length > 0) {
+                textDetails = `[1着軸] ${first} ⇒ [相手] ` + seconds.join(', ');
+                combinations = seconds.length;
+            } else {
+                textDetails = "1着軸と相手（2着）をそれぞれ選択してください（軸と相手の重複は除外されます）";
+            }
+        } 
+        else if (currentMode === 'box') {
+            msg += `（ボックス）\n`;
+            const picked = selections.box.sort((a,b)=>a-b);
+            if(picked.length >= 2) {
+                textDetails = `■選択馬番：` + picked.join(', ') + ` （${picked.length}頭BOX）`;
+                combinations = picked.length * (picked.length - 1);
+            } else {
+                textDetails = "馬番を2頭以上選択してください。";
+            }
+        } 
+        else if (currentMode === 'formation') {
+            msg += `（フォーメーション）\n`;
+            const firsts = selections.formation['1st'];
+            const seconds = selections.formation['2nd'];
+            
+            let validCombos = [];
+            firsts.forEach(f => {
+                seconds.forEach(s => {
+                    if (f !== s) validCombos.push(`${f}-${s}`);
+                });
+            });
+
+            if(firsts.length > 0 && seconds.length > 0 && validCombos.length > 0) {
+                textDetails = `【1着】` + firsts.sort((a,b)=>a-b).join(', ') + `\n`;
+                textDetails += `【2着】` + seconds.sort((a,b)=>a-b).join(', ') + `\n`;
+                textDetails += `（同番号の組み合わせは自動除外）`;
+                combinations = validCombos.length;
+            } else {
+                textDetails = "1着候補、2着候補をそれぞれ選択してください。";
+            }
+        }
+
+        msg += `■購入者：${name}\n\n` + textDetails + `\n\n`;
+        
+        if (combinations > 0) {
+            const totalCost = combinations * rate * unitPrice;
+            msg += `■各 ${rate}口 × 計 ${combinations}点\n`;
+            msg += `■合計金額：${totalCost.toLocaleString()} 円\n`;
+            msg += `※今回も馬単で(^_-)-☆`;
+            document.getElementById('previewText').innerText = msg;
+            
+            document.getElementById('lineLink').href = "https://line.me/R/share?text=" + encodeURIComponent(msg);
+            document.getElementById('lineLink').style.opacity = "1";
+            document.getElementById('lineLink').style.pointerEvents = "auto";
+        } else {
+            document.getElementById('previewText').innerText = textDetails;
+            document.getElementById('lineLink').href = "#";
+            document.getElementById('lineLink').style.opacity = "0.5";
+            document.getElementById('lineLink').style.pointerEvents = "none";
+        }
+    }
+</script>
+
+</body>
+</html>
