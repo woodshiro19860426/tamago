@@ -32,6 +32,14 @@
         .section-title { font-size: 0.9rem; font-weight: bold; margin-top: 10px; margin-bottom: 5px; display: inline-block; padding: 2px 8px; border-radius: 4px; color: white; }
         .bg-1st { background-color: #e74c3c; }
         .bg-2nd { background-color: #2ecc71; }
+        
+        /* 追加・変更したデザイン */
+        .btn-add { display: block; width: 100%; background: #34495e; color: white; text-align: center; padding: 12px 0; border: none; border-radius: 6px; font-size: 1rem; font-weight: bold; cursor: pointer; margin-top: 15px; }
+        .btn-add:hover { background: #2c3e50; }
+        .cart-box { background: #fff3cd; border: 1px solid #ffeeba; padding: 12px; border-radius: 6px; margin-top: 20px; }
+        .cart-title { font-weight: bold; color: #856404; font-size: 0.95rem; margin-bottom: 8px; display: flex; justify-content: space-between; }
+        .cart-item { font-size: 0.85rem; background: rgba(255,255,255,0.7); padding: 6px; border-radius: 4px; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center; }
+        .btn-del { background: #e74c3c; color: white; border: none; border-radius: 4px; padding: 2px 6px; font-size: 0.75rem; cursor: pointer; }
         .preview-box { background: #f9f9f9; border: 1px dashed #bbb; padding: 12px; border-radius: 6px; font-family: monospace; font-size: 0.9rem; white-space: pre-wrap; margin-top: 20px; }
         .btn-line { display: block; width: 100%; background: #06C755; color: white; text-align: center; padding: 12px 0; border: none; border-radius: 6px; font-size: 1.1rem; font-weight: bold; cursor: pointer; margin-top: 15px; text-decoration: none; }
         .btn-line:hover { background: #05b34c; }
@@ -44,7 +52,7 @@
     <h1>深江球転がしコンペ 馬表</h1>
     <p class="subtitle">馬単専用デジタルマークシート (^_-)-☆</p>
 
-    <!-- 一覧表（14番森修一さんに修正） -->
+    <!-- 一覧表（14番森修一さん固定） -->
     <details>
         <summary>📊 馬番号・名前の一覧（タップで開閉）</summary>
         <table class="horse-list-table" id="horseTable">
@@ -63,7 +71,7 @@
 
     <div class="form-group">
         <label for="buyerName">投票者氏名</label>
-        <input type="text" id="buyerName" placeholder="お名前を入力してください" oninput="generatePreview()">
+        <input type="text" id="buyerName" placeholder="お名前を入力してください">
     </div>
 
     <!-- タブ切り替え -->
@@ -100,23 +108,35 @@
     <div class="form-group" style="display: flex; gap: 15px;">
         <div style="flex: 1;">
             <label for="rate">1口あたりの数量</label>
-            <input type="number" id="rate" value="4" min="4" oninput="generatePreview()">
+            <input type="number" id="rate" value="4" min="4">
         </div>
         <div style="flex: 1; text-align: right; display: flex; flex-direction: column; justify-content: flex-end;">
             <span style="font-size: 0.85rem; color:#7f8c8d;">※1口 ¥250 / 最低4口</span>
         </div>
     </div>
 
-    <!-- 送信プレビュー -->
-    <label>LINE転送プレビュー</label>
-    <div class="preview-box" id="previewText">必要項目を入力・選択してください。</div>
+    <!-- 買い目追加ボタン -->
+    <button class="btn-add" onclick="addCurrentSelection()">📥 上記の買い目を保存リストに追加</button>
 
-    <a href="#" id="lineLink" class="btn-line" target="_blank">LINEで買い目を送信</a>
+    <!-- カゴ（保存リスト）の表示エリア -->
+    <div class="cart-box" id="cartBox" style="display: none;">
+        <div class="cart-title">
+            <span>🛒 保存済みの買い目リスト</span>
+            <button class="btn-del" style="background:#7f8c8d;" onclick="clearCart()">すべてクリア</button>
+        </div>
+        <div id="cartItems"></div>
+    </div>
+
+    <!-- 送信プレビュー -->
+    <label style="display:block; margin-top:20px; font-weight:bold;">LINE転送プレビュー（一括送信）</label>
+    <div class="preview-box" id="previewText">買い目を追加するか、お名前を入力してください。</div>
+
+    <a href="#" id="lineLink" class="btn-line" target="_blank">LINEで全買い目を一括送信</a>
     <p class="note">※最低4口購入お願いします。</p>
 </div>
 
 <script>
-    // 森さん14番の正しい16名メンバーリスト
+    // 確定メンバー
     const horses = [
         "永井喜代治", "永井 美紀", "永井天", "吉岡 智成", "渡辺修", 
         "渡辺恵", "真鍋 貴裕", "西本武", "河野禎郎", "前田龍輝", 
@@ -130,6 +150,9 @@
         formation: { '1st': [], '2nd': [] }
     };
 
+    // 保存された買い目たちを格納する配列
+    let savedBets = [];
+
     // 一覧表の自動生成
     const tbody = document.getElementById('tableBody');
     for (let i = 0; i < horses.length / 2; i++) {
@@ -138,15 +161,10 @@
         const name1 = horses[i];
         const num2 = i + 1 + (horses.length / 2);
         const name2 = horses[i + (horses.length / 2)];
-        
-        row.innerHTML = `
-            <td style="font-weight:bold; color:#4a5568;">${num1}</td><td>${name1}</td>
-            <td style="font-weight:bold; color:#4a5568;">${num2}</td><td>${name2}</td>
-        `;
+        row.innerHTML = `<td style="font-weight:bold; color:#4a5568;">${num1}</td><td>${name1}</td><td style="font-weight:bold; color:#4a5568;">${num2}</td><td>${name2}</td>`;
         tbody.appendChild(row);
     }
 
-    // グリッド（投票ボタン）の生成
     function createGrid(containerId, type, key) {
         const container = document.getElementById(containerId);
         horses.forEach((name, index) => {
@@ -154,45 +172,33 @@
             const btn = document.createElement('div');
             btn.className = 'horse-btn';
             btn.innerText = num;
-            btn.title = name;
             btn.onclick = () => handleSelect(type, key, num, btn);
             container.appendChild(btn);
         });
     }
 
-    // 初期化
     createGrid('grid-normal-1st', 'normal', '1st');
     createGrid('grid-normal-2nd', 'normal', '2nd');
     createGrid('grid-box', 'box', null);
     createGrid('grid-form-1st', 'formation', '1st');
     createGrid('grid-form-2nd', 'formation', '2nd');
 
-    // タブ切り替え
     function switchTab(mode) {
         currentMode = mode;
         document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
         document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
-        
         if(mode === 'normal') document.querySelectorAll('.tab')[0].classList.add('active');
         if(mode === 'box') document.querySelectorAll('.tab')[1].classList.add('active');
         if(mode === 'formation') document.querySelectorAll('.tab')[2].classList.add('active');
-        
         document.getElementById(`pane-${mode}`).classList.add('active');
-        generatePreview();
     }
 
-    // 選択ハンドリング
     function handleSelect(type, key, num, btn) {
         if (type === 'normal') {
             if (key === '1st') {
-                const parent = btn.parentElement;
-                parent.querySelectorAll('.horse-btn').forEach(b => b.classList.remove('selected-1st'));
-                if (selections.normal['1st'] === num) {
-                    selections.normal['1st'] = null;
-                } else {
-                    selections.normal['1st'] = num;
-                    btn.classList.add('selected-1st');
-                }
+                btn.parentElement.querySelectorAll('.horse-btn').forEach(b => b.classList.remove('selected-1st'));
+                if (selections.normal['1st'] === num) { selections.normal['1st'] = null; } 
+                else { selections.normal['1st'] = num; btn.classList.add('selected-1st'); }
             } else {
                 if (selections.normal['2nd'].includes(num)) {
                     selections.normal['2nd'] = selections.normal['2nd'].filter(n => n !== num);
@@ -206,96 +212,129 @@
             if (selections.box.includes(num)) {
                 selections.box = selections.box.filter(n => n !== num);
                 btn.classList.remove('selected');
-            } else {
-                selections.box.push(num);
-                btn.classList.add('selected');
-            }
+            } else { selections.box.push(num); btn.classList.add('selected'); }
         } else if (type === 'formation') {
             const cls = key === '1st' ? 'selected-1st' : 'selected-2nd';
             if (selections.formation[key].includes(num)) {
                 selections.formation[key] = selections.formation[key].filter(n => n !== num);
                 btn.classList.remove(cls);
-            } else {
-                selections.formation[key].push(num);
-                btn.classList.add(cls);
-            }
+            } else { selections.formation[key].push(num); btn.classList.add(cls); }
         }
-        generatePreview();
     }
 
-    // プレビューとLINEリンク生成
-    function generatePreview() {
-        const name = document.getElementById('buyerName').value || '[お名前を入力してください]';
+    // 現在選択されている買い目をリストに保存する
+    function addCurrentSelection() {
         const rate = parseInt(document.getElementById('rate').value) || 4;
-        const unitPrice = 250;
-        
-        let msg = `【深江球転がしコンペ】\n■馬券種：馬単`;
-        let textDetails = "";
-        let combinations = 0;
+        let detailsText = "";
+        let combos = 0;
 
         if (currentMode === 'normal') {
-            msg += `（通常）\n`;
             const first = selections.normal['1st'];
             const seconds = selections.normal['2nd'].filter(n => n !== first).sort((a,b)=>a-b);
-            
-            if(first && seconds.length > 0) {
-                textDetails = `[1着軸] ${first} ⇒ [相手] ` + seconds.join(', ');
-                combinations = seconds.length;
-            } else {
-                textDetails = "1着軸と相手（2着）をそれぞれ選択してください（軸と相手の重複は除外されます）";
-            }
+            if (!first || seconds.length === 0) { alert("1着軸と相手を選んでください"); return; }
+            detailsText = `通常: [軸]${first} ⇒ [相手]${seconds.join(',')}`;
+            combos = seconds.length;
         } 
         else if (currentMode === 'box') {
-            msg += `（ボックス）\n`;
             const picked = selections.box.sort((a,b)=>a-b);
-            if(picked.length >= 2) {
-                textDetails = `■選択馬番：` + picked.join(', ') + ` （${picked.length}頭BOX）`;
-                combinations = picked.length * (picked.length - 1);
-            } else {
-                textDetails = "馬番を2頭以上選択してください。";
-            }
+            if (picked.length < 2) { alert("BOXは2頭以上選んでください"); return; }
+            detailsText = `BOX: ${picked.join(',')} (${picked.length}頭)`;
+            combos = picked.length * (picked.length - 1);
         } 
         else if (currentMode === 'formation') {
-            msg += `（フォーメーション）\n`;
             const firsts = selections.formation['1st'];
             const seconds = selections.formation['2nd'];
-            
-            let validCombos = [];
-            firsts.forEach(f => {
-                seconds.forEach(s => {
-                    if (f !== s) validCombos.push(`${f}-${s}`);
-                });
-            });
-
-            if(firsts.length > 0 && seconds.length > 0 && validCombos.length > 0) {
-                textDetails = `【1着】` + firsts.sort((a,b)=>a-b).join(', ') + `\n`;
-                textDetails += `【2着】` + seconds.sort((a,b)=>a-b).join(', ') + `\n`;
-                textDetails += `（同番号の組み合わせは自動除外）`;
-                combinations = validCombos.length;
-            } else {
-                textDetails = "1着候補、2着候補をそれぞれ選択してください。";
-            }
+            let valid = [];
+            firsts.forEach(f => { seconds.forEach(s => { if(f!==s) valid.push(`${f}-${s}`); }); });
+            if (valid.length === 0) { alert("フォーメーションの組み合わせがありません"); return; }
+            detailsText = `フォーメーション:\n  【1着】${firsts.sort((a,b)=>a-b).join(',')}\n  【2着】${seconds.sort((a,b)=>a-b).join(',')}`;
+            combos = valid.length;
         }
 
-        msg += `■購入者：${name}\n\n` + textDetails + `\n\n`;
-        
-        if (combinations > 0) {
-            const totalCost = combinations * rate * unitPrice;
-            msg += `■各 ${rate}口 × 計 ${combinations}点\n`;
-            msg += `■合計金額：${totalCost.toLocaleString()} 円\n`;
-            msg += `※今回も馬単で(^_-)-☆`;
-            document.getElementById('previewText').innerText = msg;
-            
-            document.getElementById('lineLink').href = "https://line.me/R/share?text=" + encodeURIComponent(msg);
-            document.getElementById('lineLink').style.opacity = "1";
-            document.getElementById('lineLink').style.pointerEvents = "auto";
+        // 保存用オブジェクトに追加
+        savedBets.push({
+            summary: detailsText,
+            combos: combos,
+            rate: rate
+        });
+
+        // ボタンの選択状態をリセット
+        resetGridItems();
+        // 画面更新
+        updateCartAndPreview();
+    }
+
+    function resetGridItems() {
+        selections = { normal: { '1st': null, '2nd': [] }, box: [], formation: { '1st': [], '2nd': [] } };
+        document.querySelectorAll('.horse-btn').forEach(b => {
+            b.classList.remove('selected', 'selected-1st', 'selected-2nd');
+        });
+    }
+
+    function deleteBet(index) {
+        savedBets.splice(index, 1);
+        updateCartAndPreview();
+    }
+
+    function clearCart() {
+        savedBets = [];
+        updateCartAndPreview();
+    }
+
+    // 保存リストの見た目と、LINEメッセージのプレビューを一括更新
+    function updateCartAndPreview() {
+        const name = document.getElementById('buyerName').value || '[お名前を入力してください]';
+        const cartBox = document.getElementById('cartBox');
+        const cartItems = document.getElementById('cartItems');
+        const unitPrice = 250;
+
+        // リストの描画
+        if (savedBets.length === 0) {
+            cartBox.style.display = "none";
         } else {
-            document.getElementById('previewText').innerText = textDetails;
+            cartBox.style.display = "block";
+            cartItems.innerHTML = "";
+            savedBets.forEach((bet, index) => {
+                const div = document.createElement('div');
+                div.className = 'cart-item';
+                div.innerHTML = `
+                    <div><strong>#${index+1}</strong> ${bet.summary.replace('\n', ' ')} (${bet.combos}点×${bet.rate}口)</div>
+                    <button class="btn-del" onclick="deleteBet(${index})">削除</button>
+                `;
+                cartItems.appendChild(div);
+            });
+        }
+
+        // LINE用メッセージの組み立て
+        if (savedBets.length === 0) {
+            document.getElementById('previewText').innerText = "上のボタンを押して、買い目をリストに追加してください。";
             document.getElementById('lineLink').href = "#";
             document.getElementById('lineLink').style.opacity = "0.5";
             document.getElementById('lineLink').style.pointerEvents = "none";
+            return;
         }
+
+        let msg = `【深江球転がしコンペ】\n■馬券種：馬単\n■購入者：${name}\n\n`;
+        let totalAllCost = 0;
+
+        savedBets.forEach((bet, index) => {
+            const cost = bet.combos * bet.rate * unitPrice;
+            totalAllCost += cost;
+            msg += `＜買い目 #${index + 1}＞\n${bet.summary}\n■ 各 ${bet.rate}口 × 計 ${bet.combos}点 (¥${cost.toLocaleString()})\n\n`;
+        });
+
+        msg += `====================\n`;
+        msg += `■総合計金額：${totalAllCost.toLocaleString()} 円\n`;
+        msg += `※今回も馬単で(^_-)-☆`;
+
+        document.getElementById('previewText').innerText = msg;
+        document.getElementById('lineLink').href = "https://line.me/R/share?text=" + encodeURIComponent(msg);
+        document.getElementById('lineLink').style.opacity = "1";
+        document.getElementById('lineLink').style.pointerEvents = "auto";
     }
+
+    // 名前が変わった時にもプレビューを再連動
+    document.getElementById('buyerName').addEventListener('input', updateCartAndPreview);
 </script>
 
 </body>
